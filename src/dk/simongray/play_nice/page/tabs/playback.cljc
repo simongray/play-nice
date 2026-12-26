@@ -1,31 +1,40 @@
 (ns dk.simongray.play-nice.page.tabs.playback
   "The playbacks that an app sends to its other tabs itself, e.g. over a
-  BroadcastChannel: newest picks the newest of those that a tab received,
-  and position moves one on to where it is by now.")
+  BroadcastChannel, or to the user's other devices: newest picks the
+  newest of those that a tab received, and position moves one on to where
+  it is by now.")
 
 (def heartbeat-ms
   "How many milliseconds may pass between two playbacks that a tab sends
-  while its element plays. newest counts the tab as gone after three."
+  while its element plays, unless a playback has its own :heartbeat-ms.
+  newest counts the sender as gone after three."
   5000)
 
 ;; A tab that goes silent while its element plays, e.g. one that crashed,
-;; leaves its playback paused where it was.
+;; leaves its playback paused where it was. Two can play at once where no
+;; Web Lock pauses the first, e.g. on two devices, and the user started
+;; the one that began last.
 (defn newest
-  "The newest of the playback `states` of the tabs at `now`, in
-  milliseconds since the epoch: one that plays, and else the one that
-  changed last. A playing one that hasn't told where it is for three
+  "The newest of the playback `states` at `now`, in milliseconds since the
+  epoch: of those that play, the one that began last, and else the one
+  that changed last. A playing one that hasn't told where it is for three
   heartbeats counts as paused, and :gone.
 
   Each state is a map of keys from media/state, with :at, the time in
   milliseconds at which its :current-time was taken, and :changed, when
-  it last changed."
+  it last changed. It can also have :started, when it began to play, and
+  :heartbeat-ms, how often it's sent while it plays, e.g. by another
+  device, which sends it less often than a tab."
   [states now]
-  (let [heard (for [{:keys [paused at] :as s} states
-                    :when s]
-                (if (and (false? paused) (number? at) (> (- now at) (* 3 heartbeat-ms)))
-                  (assoc s :paused true :gone true)
-                  s))]
-    (or (first (filter #(false? (:paused %)) heard))
+  (let [heard   (for [{:keys [paused at] :as s} states
+                      :when s]
+                  (if (and (false? paused)
+                           (number? at)
+                           (> (- now at) (* 3 (:heartbeat-ms s heartbeat-ms))))
+                    (assoc s :paused true :gone true)
+                    s))
+        playing (filter #(false? (:paused %)) heard)]
+    (or (first (sort-by #(- (:started % 0)) playing))
         (last (sort-by #(or (:changed %) 0) heard)))))
 
 ;; W3C Media Session, position state: a position moves on from the time it

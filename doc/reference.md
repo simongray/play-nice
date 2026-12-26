@@ -823,10 +823,13 @@ Each playback is a map of keys from `media/state`, with `:at`, the time
 in milliseconds that its `:current-time` was taken, and `:changed`, when
 it last changed.
 
-- `newest` returns the newest of the playbacks by a time: one that
-  plays, or else the one that changed last. A playing one that's older
+- `newest` returns the newest of the playbacks by a time: of those that
+  play, the one with the latest `:started`, the time that it began to
+  play, or else the one that changed last. A playing one that's older
   than three `heartbeat-ms` counts as paused and `:gone`, e.g. after its
-  tab crashed, so send a playing one at least that often.
+  tab crashed, so send a playing one at least that often. A playback
+  that's sent less often, e.g. from another device, says how often in a
+  `:heartbeat-ms` of its own.
 - `position` returns where a playback is by a time, moved on at its rate
   while it plays, as the
   [Media Session](https://w3c.github.io/mediasession/#position-state-sec)
