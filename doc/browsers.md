@@ -134,10 +134,28 @@ setting, and would otherwise ask again without end.
 
 Setting `src` pauses the element without a pause event, and resets the
 rate to the default rate. Every engine starts the new source at a
-position set before its metadata has loaded. So `source!` sets the src,
-then the position, then the rate. That way, it needs no listener of
-`loadedmetadata` to seek, which would seek the wrong file when someone
-switches episode before the metadata arrives.
+position set before its metadata has loaded, with
+[one exception](#a-start-position-without-a-duration). So `source!` sets
+the src, then the position, then the rate. That way the element does the
+seeking itself. A listener of `loadedmetadata` that seeks could seek the
+wrong file when someone switches episode before the metadata arrives.
+
+
+## A start position without a duration
+
+WebKit on Linux, which plays through GStreamer, has no duration at
+`loadedmetadata` for a file with none in its header, e.g. an MP3 without
+a Xing or Info frame, which many podcast hosts serve. Its seek to the
+start position then ends at 0, so a paused element stays at the start
+and a playing one starts there. The duration arrives some 50 ms later,
+but no event fires for it.
+
+So `source!` checks the element once at `loadedmetadata`. In every other
+engine the element is at its position, and the call is done. Where the
+element is at the start, the call reads the duration every 50 ms for up
+to five seconds, and seeks to the position once the duration reaches it.
+The next `source!` ends that wait, so a quick switch of episode still
+can't seek the wrong file.
 
 
 ## One range of rates

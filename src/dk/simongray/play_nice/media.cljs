@@ -330,6 +330,33 @@
          (js/setTimeout #(resolve true) 500)
          (set! (.-volume probe) 0.5))))))
 
+(defonce ^{:no-doc true
+           :doc    "A WeakMap from each media element to the latest call of
+                   source! on it, so that an earlier call stops waiting for
+                   its start position."}
+  loads
+  (js/WeakMap.))
+
+;; §4.8.11.5: an element has its duration once it has its metadata. WebKit
+;; on Linux has none yet for a file with no duration in its header, e.g. an
+;; MP3 without a Xing or Info frame, so its seek to the start position ends
+;; at 0. The duration arrives some 50 ms later, and no event fires for it.
+;; A seek can land a little off, and up to a second early in Ogg, so an
+;; element within a second of the position has arrived.
+(defn- start-again!
+  "Seek the media `element` to `position` once its duration reaches it,
+  checking every 50 ms, up to `tries` times. Stop when the element is
+  within a second of `position`, or when `load` is no longer the latest
+  call of source! on it."
+  [^js element position load tries]
+  (when (and (pos? tries)
+             (identical? load (.get loads element))
+             (< (.-currentTime element) (dec position)))
+    (if (and (not (.-seeking element))
+             (>= (.-duration element) position))
+      (set! (.-currentTime element) position)
+      (js/setTimeout #(start-again! element position load (dec tries)) 50))))
+
 ;; §4.8.11.5, the load algorithm, and §4.8.11.6, the default playback
 ;; start position
 (defn source!
@@ -341,14 +368,20 @@
   A new source pauses the element without a pause event and resets its
   rate. So the call sets the src first, then the position, which the
   element seeks to once the metadata has loaded, and then the rate with
-  rate!."
+  rate!. Where an engine has lost the position by then, the call seeks to
+  it again within five seconds, unless another source! came first."
   [^js element {:keys [src position playback-rate] :as m}]
-  (set! (.-src element) src)
-  (when (js/Number.isFinite position)
-    (set! (.-currentTime element) position))
-  (cond-> m
-    playback-rate (assoc :playback-rate
-                         (:playback-rate (rate! element playback-rate)))))
+  (let [load #js {}]
+    (.set loads element load)
+    (set! (.-src element) src)
+    (when (js/Number.isFinite position)
+      (set! (.-currentTime element) position)
+      (.addEventListener element "loadedmetadata"
+                         #(start-again! element position load 100)
+                         #js {:once true}))
+    (cond-> m
+      playback-rate (assoc :playback-rate
+                           (:playback-rate (rate! element playback-rate))))))
 
 (defn switch-source!
   "Load `src` into the media `element` at its position and rate, e.g. for

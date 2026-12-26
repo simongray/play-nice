@@ -4,7 +4,7 @@
   (:require [clojure.test :refer [deftest is]]
             [dk.simongray.play-nice.media :as media]
             [dk.simongray.play-nice.test-support
-             :refer [garbage muted-video next-event run silence]]))
+             :refer [bare-mp3 garbage muted-video next-event run silence]]))
 
 (defn metadata
   "A promise that the media `element` has its metadata, or nil if it has."
@@ -158,3 +158,29 @@
             (set! (.-playbackRate v) 2)
             (.then changed
                    (fn [_] (is (= n (count @states)) "until it stops")))))))
+
+(defn wait
+  "A promise that resolves after `ms` milliseconds."
+  [ms]
+  (js/Promise. (fn [resolve _] (js/setTimeout resolve ms))))
+
+;; WebKit on Linux has no duration at loadedmetadata for an MP3 without a
+;; Xing or Info frame, which many podcast hosts serve, and starts it at 0.
+;; The test comes last, since before the others it made their plays hang
+;; there on a slow machine.
+(deftest a-file-that-states-no-duration
+  (let [^js v (muted-video)
+        ^js w (muted-video)
+        src   (bare-mp3)]
+    ;; WebKit on Linux doesn't advance a video that's outside the document
+    (.appendChild js/document.body w)
+    (run #(do (media/source! v {:src src :position 4})
+              (metadata v))
+         #(wait 1000)
+         #(is (near? 4 (.-currentTime v)) "paused at the position")
+         #(do (media/source! w {:src src :position 4})
+              (media/play! w))
+         #(wait 1000)
+         #(do (is (< 4 (.-currentTime w) 6) "and played from it")
+              (.pause w)
+              (.remove w)))))

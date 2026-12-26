@@ -70,6 +70,18 @@
     (.fill (js/Uint8Array. buffer 44 n) 128)  ; silence, as 8 bits are unsigned
     (js/URL.createObjectURL (js/Blob. #js [buffer] #js {:type "audio/wav"}))))
 
+(defn bare-mp3
+  "An object URL of an MP3 file that holds ten seconds of silence, with no
+  duration in its header: 400 frames of MPEG-1 Layer III at 32 kbit/s and
+  44.1 kHz, mono, each a header over zeros, and no Xing or Info frame
+  before them."
+  []
+  (let [size  104
+        bytes (js/Uint8Array. (* 400 size))]
+    (dotimes [i 400]
+      (.set bytes #js [0xff 0xfb 0x10 0xc4] (* i size)))
+    (js/URL.createObjectURL (js/Blob. #js [bytes] #js {:type "audio/mpeg"}))))
+
 (defn garbage
   "An object URL of a file that claims to be WAV but isn't, so that no
   browser plays it."

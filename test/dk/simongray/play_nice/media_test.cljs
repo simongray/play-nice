@@ -235,6 +235,51 @@
     (is (= ["src" "playbackRate"] @calls))
     (is (= 16 (.-playbackRate el)) "the rate kept by its default")))
 
+(defn wait
+  "A promise that resolves after `ms` milliseconds."
+  [ms]
+  (js/Promise. (fn [resolve _] (js/setTimeout resolve ms))))
+
+(defn metadata!
+  "Fire loadedmetadata at the stand-in `element`, with its position at
+  `seconds`."
+  [^js element seconds]
+  (set! (.-currentTime element) seconds)
+  (.dispatchEvent element (js/Event. "loadedmetadata")))
+
+(deftest a-start-position-that-the-engine-lost
+  (let [calls   (atom [])
+        seeks   #(count (filter #{"currentTime"} @calls))
+        ^js ok  (loader calls)
+        ^js el  (loader calls)
+        ^js old (loader calls)]
+    (run #(do (media/source! ok {:src "/272.mp3" :position 754})
+              (metadata! ok 754)
+              (set! (.-duration ok) 3600)
+              (reset! calls [])
+              (wait 120))
+         #(is (zero? (seeks)) "none where the element stands at its position")
+         #(do (media/source! el {:src "/272.mp3" :position 754})
+              (metadata! el 0)
+              (set! (.-seeking el) true)
+              (wait 120))
+         #(do (is (zero? (.-currentTime el)) "not before it has a duration")
+              (set! (.-duration el) 3600)
+              (wait 120))
+         #(do (is (zero? (.-currentTime el)) "nor during a seek")
+              (set! (.-seeking el) false)
+              (reset! calls [])
+              (wait 120))
+         #(do (is (= 754 (.-currentTime el)) "the position, once it can seek")
+              (is (= 1 (seeks)) "in one seek"))
+         #(do (media/source! old {:src "/272.mp3" :position 754})
+              (media/source! old {:src "/273.mp3"})
+              (metadata! old 0)
+              (set! (.-duration old) 3600)
+              (wait 120))
+         #(is (zero? (.-currentTime old))
+              "and not in the file that came after"))))
+
 (deftest playing
   (let [answer! (fn [promise] (media/play! (player (constantly promise))))]
     (run #(.then (answer! (js/Promise.resolve))

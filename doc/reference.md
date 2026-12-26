@@ -942,8 +942,11 @@ whose file won't play keeps `paused` false after the error, which is why
 it fires `error`.
 
 All three start a new source at a position set right after its `src`,
-which `source!` relies on. Their playback rates differ, and `rate!` keeps
-every rate within 1/16 and 16:
+which `source!` relies on. WebKit 27.2 on Linux, tried on 26 December
+2026, starts a file with no duration in its header at 0 instead, e.g. an
+MP3 without a Xing or Info frame, so `source!` seeks to the position
+again. Their playback rates differ, and `rate!` keeps every rate within
+1/16 and 16:
 
 | Playback rate | Chrome | Firefox | WebKit |
 |---|---|---|---|
