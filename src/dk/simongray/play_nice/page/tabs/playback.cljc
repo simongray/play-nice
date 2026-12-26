@@ -11,9 +11,9 @@
   5000)
 
 ;; A tab that goes silent while its element plays, e.g. one that crashed,
-;; leaves its playback paused where it was. Two can play at once where no
-;; Web Lock pauses the first, e.g. on two devices, and the user started
-;; the one that began last.
+;; leaves its playback paused where it was. Two playbacks can play at once
+;; where no Web Lock pauses the first, e.g. on two devices. The one that
+;; began last is then the one that the user just started.
 (defn newest
   "The newest of the playback `states` at `now`, in milliseconds since the
   epoch: of those that play, the one that began last, and else the one
@@ -22,9 +22,9 @@
 
   Each state is a map of keys from media/state, with :at, the time in
   milliseconds at which its :current-time was taken, and :changed, when
-  it last changed. It can also have :started, when it began to play, and
-  :heartbeat-ms, how often it's sent while it plays, e.g. by another
-  device, which sends it less often than a tab."
+  it last changed. A state can also have :started, the time that it began
+  to play, and :heartbeat-ms, how often it's sent while it plays. Another
+  device sends its state less often than a tab does."
   [states now]
   (let [heard   (for [{:keys [paused at] :as s} states
                       :when s]
