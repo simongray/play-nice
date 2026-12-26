@@ -80,6 +80,10 @@
     (= :have-nothing ready-state) :idle
     :else                         :ready))
 
+;; No engine has a range to seek in before the metadata. WebKit on Linux
+;; stores the position as the duration when a page reads seekable that
+;; early, so an element that plays ends at once.
+;; https://commits.webkit.org/289993@main
 (defn state
   "The state of the media `element` as a map of its attributes and its
   :status, e.g.
@@ -116,7 +120,9 @@
                   :muted         (.-muted element)
                   :volume        (.-volume element)
                   :buffered      (ranges (.-buffered element))
-                  :seekable      (ranges (.-seekable element))
+                  :seekable      (if (zero? (.-readyState element))
+                                   []
+                                   (ranges (.-seekable element)))
                   :played        (ranges (.-played element))
                   :error         (error element)}]
     (assoc m :status (status m))))

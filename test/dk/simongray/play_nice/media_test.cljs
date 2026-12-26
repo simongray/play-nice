@@ -117,11 +117,18 @@
                                      :current-time  754.2
                                      :duration      3600
                                      :buffered      (time-ranges [[0 812.4]])
+                                     :seekable      (time-ranges [[0 3600]])
                                      :played        (time-ranges [[0 754.2]])}))]
     (is (= :buffering (:status state)))
     (is (= :have-current-data (:ready-state state)))
     (is (= [[0 812.4]] (:buffered state)))
+    (is (= [[0 3600]] (:seekable state)))
     (is (= [[0 754.2]] (:played state))))
+  (let [^js el (element {})
+        read!  #(throw (js/Error. "read"))]
+    (js/Object.defineProperty el "seekable" #js {:get read!})
+    (is (= [] (:seekable (media/state el)))
+        "unread before the metadata, where WebKit on Linux loses the duration"))
   (is (= ##Inf (:duration (media/state (element {:duration ##Inf}))))
       "a live stream")
   (is (= {:code :network}

@@ -102,6 +102,16 @@ element with an error as paused. For the same reason, `media/state`
 gives such an element a status of its own, `:error`.
 
 
+## Nothing is seekable before the metadata
+
+An element has no range to seek in before its metadata has loaded, and
+every engine answers `seekable` with none. WebKit on Linux, which plays
+through GStreamer, also stores the position as the duration when a page
+asks that early, [since February 2025](https://commits.webkit.org/289993@main).
+An element that plays then ends at once. So `media/state` returns no
+`:seekable` ranges before the metadata, without asking the element.
+
+
 ## Refusals to play are data
 
 The promise of `play()` rejects in three ways, and only two of them are
